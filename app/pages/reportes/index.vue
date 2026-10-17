@@ -50,7 +50,6 @@ onMounted(() => r.fetchReportes())
     <AppToolbar
       title="Reportes"
       description="Resumen ejecutivo del mes"
-      icon="i-lucide-layout-dashboard"
       :hide-search="true"
     >
       <template #actions>
@@ -79,6 +78,7 @@ onMounted(() => r.fetchReportes())
     <ReportesDashboardFilters
       v-model:year="r.filter.year"
       v-model:month="r.filter.month"
+      v-model:account-id="r.filter.accountId"
       :loading="r.loading.value"
       @filtrar="r.fetchReportes()"
     />

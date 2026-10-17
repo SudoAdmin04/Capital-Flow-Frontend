@@ -57,7 +57,7 @@ export interface AnalyticsAlert {
   overspend: number
 }
 
-export function getDashboard(params?: { year?: number, month?: number }) {
+export function getDashboard(params?: { year?: number, month?: number, accountId?: string }) {
   return useApi().api<Dashboard>('/reports/dashboard', { query: { ...(params ?? {}) } })
 }
 

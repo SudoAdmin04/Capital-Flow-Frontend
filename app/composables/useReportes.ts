@@ -61,6 +61,7 @@ export interface Waterfall {
 export interface DashboardQuery {
   year?: number
   month?: number
+  accountId?: string
 }
 
 export const useReportes = () => {
@@ -69,6 +70,7 @@ export const useReportes = () => {
   const filter = reactive({
     year: now.getFullYear(),
     month: now.getMonth() + 1,
+    accountId: undefined as string | undefined,
   })
 
   const data = ref<Dashboard | null>(null)
@@ -184,7 +186,7 @@ export const useReportes = () => {
     loading.value = true
     error.value = null
     try {
-      data.value = await getDashboard({ year: filter.year, month: filter.month })
+      data.value = await getDashboard({ year: filter.year, month: filter.month, accountId: filter.accountId })
     }
     catch (e: unknown) {
       error.value = getApiMessage(e, 'Error al obtener el resumen')

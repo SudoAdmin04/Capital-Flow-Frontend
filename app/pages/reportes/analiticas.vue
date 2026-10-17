@@ -58,7 +58,6 @@ onMounted(() => a.fetchAnaliticas())
     <AppToolbar
       title="Analíticas"
       description="Cashflow, KPIs, fugas y alertas"
-      icon="i-lucide-chart-no-axes-combined"
       :hide-search="true"
     >
       <template #actions>

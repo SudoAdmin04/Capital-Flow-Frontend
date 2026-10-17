@@ -39,8 +39,8 @@ const menuUi = {
     'rounded-xl',
     'border-s-3 border-s-transparent',
     'text-white/70 hover:bg-white/5 hover:text-primary-200 hover:border-s-primary-200',
-    'data-[active=true]:bg-neutral-800/90 data-[active=true]:text-white data-[active=true]:font-semibold data-[active=true]:border-s-primary data-[active=true]:border-t-white/20 data-[active=true]:shadow-md',
-    'aria-[current=page]:bg-primary-900/20 aria-[current=page]:text-white aria-[current=page]:font-semibold aria-[current=page]:border-s-primary aria-[current=page]:border-t-white/20 aria-[current=page]:shadow-md'
+    'data-[active=true]:bg-neutral-800/90 data-[active=true]:text-white data-[active=true]:font-thin data-[active=true]:border-s-primary data-[active=true]:border-t-white/20 data-[active=true]:shadow-md',
+    'aria-[current=page]:bg-primary-900/20 aria-[current=page]:text-white aria-[current=page]:font-thin aria-[current=page]:border-s-primary aria-[current=page]:border-t-white/20 aria-[current=page]:shadow-md'
   ].join(' '),
   linkLeadingIcon: 'size-5 shrink-0 text-white/60 group-hover:text-primary-200 group-data-[active=true]:text-primary group-aria-[current=page]:text-white transition-colors',
   linkLabel: 'truncate',
@@ -118,7 +118,7 @@ const menuUi = {
             <div class="flex items-center gap-3 min-w-0">
               <UAvatar :alt="userDisplayName" size="md" />
               <div class="flex flex-col min-w-0">
-                <span class="text-sm font-semibold truncate text-white">{{ userDisplayName }}</span>
+                <span class="text-sm font-thin truncate text-white">{{ userDisplayName }}</span>
                 <span class="text-xs text-white/50 truncate">{{ userEmail }}</span>
                 <span v-if="userRole" class="text-[11px] text-[#b6c1e9] truncate">{{ userRole }}</span>
               </div>

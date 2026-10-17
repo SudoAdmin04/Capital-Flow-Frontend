@@ -30,24 +30,20 @@ const initialLoading = computed(() => dash.overviewPending.value && !dash.overvi
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-      <div>
-        <h1 class="font-display text-2xl font-semibold tracking-tight">
-          Resumen Financiero Ejecutivo
-        </h1>
-        <p class="text-sm text-slate-400 mt-0.5">
-          Control de liquidez mensual, ejecución presupuestaria y arqueo patrimonial · {{ dash.rangeLabel.value }}
-        </p>
-      </div>
-      <div class="flex items-center gap-2 flex-wrap">
+    <AppToolbar
+      title="Resumen Financiero Ejecutivo"
+      :description="`Control de liquidez mensual, ejecución presupuestaria y arqueo patrimonial · ${dash.rangeLabel.value}`"
+      :hide-search="true"
+    >
+      <template #actions>
         <UBadge color="neutral" variant="soft" size="lg">
           Disponible: {{ formatMoney(disponible, currency) }}
         </UBadge>
         <UBadge :color="isDeficit ? 'error' : 'success'" variant="soft" size="lg">
           {{ netLabel }}: {{ formatMoney(dash.kpis.value?.net.net, currency) }}
         </UBadge>
-      </div>
-    </div>
+      </template>
+    </AppToolbar>
 
     <DashboardFilters
       v-model:granularity="dash.granularity.value"

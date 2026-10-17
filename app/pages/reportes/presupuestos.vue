@@ -53,7 +53,6 @@ onMounted(() => p.fetchResumen())
     <AppToolbar
       title="Presupuesto"
       description="Planeado vs ejecutado por rubro y partida"
-      icon="i-lucide-wallet"
       :hide-search="true"
     >
       <template #actions>

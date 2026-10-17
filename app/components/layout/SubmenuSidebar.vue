@@ -44,7 +44,7 @@ const menuUi = {
   list: 'flex flex-col gap-1 w-full',
   item: 'w-full',
   link: [
-    'group relative flex items-center w-full text-sm transition-all duration-150 font-light',
+    'group relative flex items-center w-full text-sm transition-all duration-150 font-thin',
     'rounded-xl',
     'border-s-3 border-s-transparent',
     'text-white/70 hover:bg-white/5 hover:text-primary-200 hover:border-s-primary-200',
@@ -63,12 +63,12 @@ const menuUi = {
     v-model:collapsed="collapsed"
     collapsible
     :toggle="false"
-    class="bg-neutral-900/80 border-r border-white/5"
+    class="bg-neutral-900/70 border-r border-white/5"
   >
     <template #header="{ collapsed: isCollapsed, collapse }">
       <div class="flex w-full items-center" :class="isCollapsed ? 'justify-center' : 'justify-between gap-2'">
         <div v-if="!isCollapsed && title" class="flex items-center gap-2 min-w-0 flex-1">
-          <h2 class="min-w-0 flex-1 truncate text-xs font-bold text-white uppercase tracking-wider">
+          <h2 class="min-w-0 flex-1 truncate text-xs font-thin text-white uppercase tracking-wider">
             {{ title }}
           </h2>
         </div>
@@ -109,7 +109,7 @@ const menuUi = {
             >
               <div class="flex items-center gap-2 min-w-0">
                 <span class="size-1.5 rounded-full bg-primary/70 shrink-0"></span>
-                <span class="truncate text-[11px] font-bold uppercase tracking-wider text-white/80">
+                <span class="truncate text-[11px] font-thin uppercase tracking-wider text-white/80">
                   {{ group.label }}
                 </span>
               </div>

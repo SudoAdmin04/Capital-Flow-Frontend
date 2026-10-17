@@ -13,6 +13,11 @@ const route = useRoute()
 const toast = useToast()
 const authStore = useAuthStore()
 const permisosStore = usePermisosStore()
+const { items, todas, fetchPaginado } = useCuentas()
+
+onMounted(() => {
+  fetchPaginado()
+})
 
 if (import.meta.client && !permisosStore.pantallas.length) {
   permisosStore.loadFromStorage()
@@ -49,10 +54,11 @@ const search = useState<string>('dashboard-search', () => '')
 const accountId = useState<string | undefined>('dashboard-account-id', () => undefined)
 
 
-const { data: dashboardOverview } = useNuxtData<Overview>('dashboard-overview')
 const accountOptions = computed<{ value: string | undefined, label: string }[]>(() => [
   { value: undefined, label: 'Todas las cuentas' },
-  ...((dashboardOverview.value as Overview | null)?.kpis?.liquidity?.items ?? []).map(a => ({ value: a.id as string | undefined, label: a.name })),
+  ...(todas.value.length ? todas.value : items.value)
+    .filter(a => a.isActive)
+    .map(a => ({ value: a.id as string | undefined, label: a.name })),
 ])
 
 const showFilters = computed(() => route.path === '/dashboard')

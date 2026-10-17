@@ -110,7 +110,6 @@ onUnmounted(() => clearTimeout(searchTimer))
       v-model:search="search"
       title="Presupuestos"
       :description="`${periodLabel} · Planificado vs ejecutado por rubro`"
-      icon="i-lucide-wallet"
       search-placeholder="Buscar rubro..."
       create-label="Nuevo presupuesto"
       @create="openCreate"

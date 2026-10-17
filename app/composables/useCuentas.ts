@@ -23,9 +23,7 @@ export interface CuentasResumen {
   totalCuentas: number
   activas: number
   inactivas: number
-  /** Suma de `balance` de las cuentas activas. */
   saldoTotal: number
-  /** Cuenta marcada como principal (si hay). */
   principal: Account | null
 }
 
@@ -33,21 +31,16 @@ export type TipoCuentaFiltro = AccountType | undefined
 
 export const useCuentas = () => {
   const toast = useToast()
-  /** Página actual (ya filtrada/paginada en cliente). */
   const items = ref<Account[]>([])
-  /** Catálogo completo (para selects y resumen). */
   const todas = ref<Account[]>([])
   const item = ref<Account | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
   const total = ref(0)
-  /** Resumen del backend (`GET /accounts/summary`) para las stat cards. */
   const summary = ref<AccountSummary | null>(null)
   const loadingSummary = ref(false)
-  /** Distribución de activos (`GET /accounts/assets-distribution`). */
   const distribucion = ref<AssetsDistribution | null>(null)
   const loadingDistribucion = ref(false)
-  /** Estado de conciliación (`GET /accounts/reconciliation`). */
   const conciliacion = ref<Reconciliation | null>(null)
   const loadingConciliacion = ref(false)
   const filter = reactive({
@@ -168,19 +161,6 @@ export const useCuentas = () => {
     }
   }
 
-  /**
-   * Activa/desactiva sin borrar (recomendado si ya tiene movimientos).
-   * El DTO exige `currency` + `initialBalance`: se reenvían los actuales.
-   */
-  async function toggleActive(cuenta: Account) {
-    return update(cuenta.id, {
-      currency: cuenta.currency,
-      initialBalance: cuenta.initialBalance,
-      isActive: !cuenta.isActive,
-    })
-  }
-
-  /** Marca como principal (el backend desmarca la anterior). */
   async function setPrimary(cuenta: Account) {
     return update(cuenta.id, {
       currency: cuenta.currency,
@@ -199,5 +179,5 @@ export const useCuentas = () => {
     }
   }
 
-  return { items, todas, item, loading, error, total, filter, resumen, summary, loadingSummary, distribucion, loadingDistribucion, conciliacion, loadingConciliacion, fetchPaginado, fetchById, fetchSummary, fetchDistribucion, fetchConciliacion, fetchInsights, create, update, toggleActive, setPrimary, remove }
+  return { items, todas, item, loading, error, total, filter, resumen, summary, loadingSummary, distribucion, loadingDistribucion, conciliacion, loadingConciliacion, fetchPaginado, fetchById, fetchSummary, fetchDistribucion, fetchConciliacion, fetchInsights, create, update, setPrimary, remove }
 }

@@ -17,7 +17,6 @@ const editing = ref<CalendarEvent | null>(null)
 const diaInicial = ref<string>(cal.selectedDay.value)
 const catOpts = ref<{ value: string, label: string }[]>([])
 
-// Salto directo por día / mes / año
 const fYear = ref(cal.anchor.value.getFullYear())
 const fMonth = ref(cal.anchor.value.getMonth() + 1)
 const fDay = ref(cal.anchor.value.getDate())
@@ -98,7 +97,6 @@ onMounted(async () => {
     <AppToolbar
       title="Calendario de presupuestos"
       :description="`${cal.titulo.value} · ${cal.count.value} eventos · ${formatMoney(cal.totalAmount.value, currency)}`"
-      icon="i-lucide-calendar-days"
       :hide-search="true"
       create-label="Agendar"
       @create="openCreate()"
