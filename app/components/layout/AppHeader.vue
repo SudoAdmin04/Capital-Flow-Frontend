@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/auth.store'
 import { usePermisosStore } from '~/stores/permisos.store'
-import { listTransactions, type Transaction } from '~/services/transactions.service'
-import { downloadCsv, monthRange, transactionsToCsv } from '~/utils/report-csv'
-import { getApiMessage } from '~/utils/api-error'
+import { monthRange } from '~/utils/report-csv'
 import { monthYearLabel } from '~/utils/format'
-import type { Overview } from '~/services/dashboard.service'
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
@@ -14,6 +11,7 @@ const toast = useToast()
 const authStore = useAuthStore()
 const permisosStore = usePermisosStore()
 const { items, todas, fetchPaginado } = useCuentas()
+const { downloadDashboardPdf, downloadDashboardXlsx, downloadTransactionsPdf, downloadTransactionsXlsx, loadingPdf, loadingXlsx } = useExports()
 
 onMounted(() => {
   fetchPaginado()
@@ -77,39 +75,54 @@ function goCurrentMonth() {
   monthOpen.value = false
 }
 
-const downloading = ref(false)
-async function downloadReport() {
-  downloading.value = true
-  try {
-    const { from, to } = monthRange(period.value.year, period.value.month)
-    const limit = 200
-    let page = 1
-    let pages = 1
-    const all: Transaction[] = []
-    do {
-      const res = await listTransactions({
-        page, limit, from, to,
+const exportDropdownItems = computed(() => [
+  [
+    {
+      label: 'Exportar Dashboard PDF',
+      icon: 'i-lucide-file-text',
+      onSelect: () => downloadDashboardPdf({
+        year: period.value.year,
+        month: period.value.month,
         accountId: accountId.value || undefined,
-        search: search.value.trim() || undefined,
-        order: 'asc',
-      })
-      all.push(...res.items)
-      pages = res.pages
-      page++
-    } while (page <= pages)
-    if (!all.length) {
-      toast.add({ title: 'Sin movimientos', description: 'No hay datos para el periodo y filtros actuales.', color: 'warning' })
-      return
-    }
-    const mm = String(period.value.month).padStart(2, '0')
-    downloadCsv(transactionsToCsv(all), `reporte-${period.value.year}-${mm}.csv`)
-    toast.add({ title: 'Reporte descargado', description: `${all.length} movimientos exportados.`, color: 'success' })
-  } catch (e) {
-    toast.add({ title: 'Error', description: getApiMessage(e, 'No se pudo descargar el reporte'), color: 'error' })
-  } finally {
-    downloading.value = false
-  }
-}
+      }),
+    },
+    {
+      label: 'Exportar Dashboard Excel',
+      icon: 'i-lucide-file-spreadsheet',
+      onSelect: () => downloadDashboardXlsx({
+        year: period.value.year,
+        month: period.value.month,
+        accountId: accountId.value || undefined,
+      }),
+    },
+  ],
+  [
+    {
+      label: 'Exportar Transacciones PDF',
+      icon: 'i-lucide-file-text',
+      onSelect: async () => {
+        const { from, to } = monthRange(period.value.year, period.value.month)
+        await downloadTransactionsPdf({
+          from,
+          to,
+          accountId: accountId.value || undefined,
+        })
+      },
+    },
+    {
+      label: 'Exportar Transacciones Excel',
+      icon: 'i-lucide-file-spreadsheet',
+      onSelect: async () => {
+        const { from, to } = monthRange(period.value.year, period.value.month)
+        await downloadTransactionsXlsx({
+          from,
+          to,
+          accountId: accountId.value || undefined,
+        })
+      },
+    },
+  ],
+])
 
 const puedeCrear = computed(() => permisosStore.can('/transacciones', 'canCreate'))
 const quickOpen = ref(false)
@@ -190,15 +203,16 @@ const avatarMenu = computed(() => [
           />
         </template>
 
-        <UButton
-          icon="i-lucide-download"
-          color="neutral"
-          variant="outline"
-          :loading="downloading"
-          @click="downloadReport()"
-        >
-          <span class="hidden md:inline">Descargar Reporte</span>
-        </UButton>
+        <UDropdownMenu :items="exportDropdownItems" :content="{ align: 'end' }">
+          <UButton
+            icon="i-lucide-download"
+            color="neutral"
+            variant="outline"
+            :loading="loadingPdf || loadingXlsx"
+          >
+            <span class="hidden md:inline">Exportar</span>
+          </UButton>
+        </UDropdownMenu>
 
         <UButton
           v-if="puedeCrear"

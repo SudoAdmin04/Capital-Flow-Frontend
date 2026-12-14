@@ -6,6 +6,7 @@ import type { Transaction } from '~/services/transactions.service'
 useHead({ title: 'Transacciones' })
 
 const { items, total, loading, fetchPaginado, fetchResumen, fetchAnaliticas, summary, summaryLoading, gastos, gastosLoading, ingresos, ingresosLoading, remove, conciliar, filter } = useTransacciones()
+const { downloadTransactionsPdf, downloadTransactionsXlsx, loadingPdf, loadingXlsx } = useExports()
 const auth = useAuthStore()
 const permisos = usePermisosStore()
 const currency = computed(() => auth.user?.currency || 'MXN')
@@ -107,6 +108,34 @@ async function loadCatalogos() {
   }
 }
 
+async function handleExportPdf() {
+  await downloadTransactionsPdf({
+    from: filter.desde,
+    to: filter.hasta,
+    type: filter.tipo,
+    status: filter.estado,
+    accountId: filter.cuentaId,
+    categoryId: filter.categoriaId,
+    search: filter.buscar,
+    paymentMethod: filter.metodoPago,
+    order: 'desc',
+  }, 'transacciones.pdf')
+}
+
+async function handleExportXlsx() {
+  await downloadTransactionsXlsx({
+    from: filter.desde,
+    to: filter.hasta,
+    type: filter.tipo,
+    status: filter.estado,
+    accountId: filter.cuentaId,
+    categoryId: filter.categoriaId,
+    search: filter.buscar,
+    paymentMethod: filter.metodoPago,
+    order: 'desc',
+  }, 'transacciones.xlsx')
+}
+
 onMounted(async () => {
   filter.pagina = page.value
   filter.registros = pageCount.value
@@ -126,7 +155,30 @@ onUnmounted(() => clearTimeout(searchTimer))
       search-placeholder="Buscar concepto..."
       :create-label="puedeCrear ? 'Registrar Movimiento' : undefined"
       @create="openCreate"
-    />
+    >
+      <template #actions>
+        <UButton
+          icon="i-lucide-file-text"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          :loading="loadingPdf"
+          @click="handleExportPdf"
+        >
+          PDF
+        </UButton>
+        <UButton
+          icon="i-lucide-file-spreadsheet"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          :loading="loadingXlsx"
+          @click="handleExportXlsx"
+        >
+          Excel
+        </UButton>
+      </template>
+    </AppToolbar>
 
     <TransaccionesStatsCards
       :summary="summary"
