@@ -36,7 +36,9 @@ Nuxt 4 + Vue 3 + @nuxt/ui v4 + Pinia + Tailwind v4. Source in `app/`; backend is
 
 ## Estados de cuenta (statement-import)
 
-- Backend only exposes `POST /statement-imports/parse` (multipart `file` PDF) and `POST /statement-imports/:id/commit`. There is **no** list/detail/file endpoint, so `app/pages/estados-cuenta/historial.vue` is an explicit "no disponible" placeholder — don't invent services for it.
+- Backend exposes `POST /statement-imports/parse` (multipart `file` PDF), `GET /statement-imports` (paginated history: `pagina`, `registros`, `buscar`, `status`, `accountId`), `GET /statement-imports/:id` (detail with `header`, `drafts`, `checks`, `notes`, `committedTransactionIds`) and `POST /statement-imports/:id/commit`. There is **still no file endpoint**: the original PDF is not persisted, so history cannot preview/download it — the UI must say so instead of faking it.
+- History lives in `useEstadosCuenta` (`historial`, `historialFiltros`, `cargarHistorial`) and `app/components/estados-cuenta/Historial.vue`; `/estados-cuenta` embeds a compact 5-row version and `?importacion=<id>` reopens a saved draft. Only `status === 'parsed'` can be reopened: `commit` returns 409 for `committed`/`failed`.
+- The detail response does **not** include rejected rows (only `checks.counts.rejected`), so `resumen.rechazados` falls back to that count when a saved import is reopened.
 - Swagger types `header`/`drafts`/`checks` as generic objects, so contracts live in `app/types/statement-import.ts` (mirror of `backend/src/modules/statement-import/dto/`). Keep them in sync by hand.
 - `commit` revalidates every draft and has **no `indices` field**: deselected rows are still created. The checkbox selection is only for bulk edits/counting; the UI says so.
 - Row validation: `app/schemas/estados-cuenta.schema.ts` (limits of `CreateTransactionDto`). Categories must be `kind === 'income'` for incomes and non-`income` for expenses.

@@ -1654,6 +1654,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/statement-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar el historial de estados de cuenta importados
+         * @description Devuelve una página del historial de importaciones del usuario, ordenada por fecha de creación descendente. Permite filtrar por estado (`parsed`/`committed`/`failed`) y por cuenta, y buscar por banco, cuenta/CLABE/últimos 4, titular o periodo.
+         */
+        get: operations["StatementImportController_findAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/statement-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener el detalle de una importación de estado de cuenta
+         * @description Devuelve el encabezado detectado, los borradores mapeados, los chequeos y los IDs de las transacciones creadas (si ya se confirmó). Útil para reabrir el preview desde el historial y confirmar o corregir.
+         */
+        get: operations["StatementImportController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/statement-imports/{id}/commit": {
         parameters: {
             query?: never;
@@ -4936,6 +4976,218 @@ export interface components {
             rejected: components["schemas"]["StatementRejectedResponseDto"][];
             /** @description Conciliación de saldos, conteos y códigos de alerta. */
             checks: Record<string, never>;
+        };
+        StatementImportCountsResponseDto: {
+            /**
+             * @description Movimientos extraídos por el modelo.
+             * @example 42
+             */
+            movements: number;
+            /**
+             * @description Borradores válidos generados.
+             * @example 40
+             */
+            drafts: number;
+            /**
+             * @description Filas descartadas.
+             * @example 2
+             */
+            rejected: number;
+            /**
+             * @description Borradores marcados para revisión.
+             * @example 7
+             */
+            needsReview: number;
+            /**
+             * @description Borradores marcados como posible duplicado.
+             * @example 1
+             */
+            possibleDuplicates: number;
+        };
+        StatementImportBalanceResponseDto: {
+            /** @example 1000 */
+            openingBalance: number | null;
+            /** @example 1250.5 */
+            closingBalance: number | null;
+            /**
+             * @description Saldo final calculado (inicial + entradas - salidas).
+             * @example 1250.5
+             */
+            computedClosingBalance: number | null;
+            /**
+             * @description Diferencia contra el saldo final reportado.
+             * @example 0
+             */
+            delta: number | null;
+            /**
+             * @description `true` si la diferencia está dentro de la tolerancia.
+             * @example true
+             */
+            isBalanced: boolean | null;
+            /** @example 0.01 */
+            tolerance: number;
+            /** @description Explicación legible de la conciliación (informativa, no bloquea el guardado). */
+            note: string | null;
+        };
+        StatementImportSummaryResponseDto: {
+            /**
+             * @description ID de la importación.
+             * @example e5f6a7b8-c9d0-1234-efab-345678901234
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Cuenta propia asociada.
+             */
+            accountId: string;
+            /**
+             * @description Nombre de la cuenta propia.
+             * @example Nómina BBVA
+             */
+            accountName: string | null;
+            /**
+             * @description Estado de la importación.
+             * @example committed
+             * @enum {string}
+             */
+            status: "parsed" | "committed" | "failed";
+            /**
+             * @description Banco/institución detectada.
+             * @example BBVA
+             */
+            bank: string | null;
+            /**
+             * @description Moneda ISO 4217.
+             * @example MXN
+             */
+            currency: string | null;
+            /** @description Cuenta enmascarada (si el documento la muestra). */
+            accountNumberMasked: string | null;
+            /**
+             * @description Últimos 4 dígitos.
+             * @example 1234
+             */
+            last4: string | null;
+            /**
+             * @description Inicio del periodo (YYYY-MM-DD).
+             * @example 2026-11-01
+             */
+            periodFrom: string | null;
+            /**
+             * @description Fin del periodo (YYYY-MM-DD).
+             * @example 2026-11-30
+             */
+            periodTo: string | null;
+            /** @example 1000 */
+            openingBalance: number | null;
+            /** @example 1250.5 */
+            closingBalance: number | null;
+            /** @description Conteos de movimientos/borradores. */
+            counts: components["schemas"]["StatementImportCountsResponseDto"];
+            /** @description Conciliación de saldos del periodo. */
+            balance: components["schemas"]["StatementImportBalanceResponseDto"] | null;
+            /** @description Códigos de alerta agregados (ej. `balance_mismatch`, `possible_duplicate`). */
+            issues: string[];
+            /**
+             * Format: date-time
+             * @description Fecha de confirmación (ISO 8601).
+             */
+            committedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Fecha de creación (ISO 8601).
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Última actualización (ISO 8601).
+             */
+            updatedAt: string;
+        };
+        StatementImportDetailResponseDto: {
+            /**
+             * @description ID de la importación.
+             * @example e5f6a7b8-c9d0-1234-efab-345678901234
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Cuenta propia asociada.
+             */
+            accountId: string;
+            /**
+             * @description Nombre de la cuenta propia.
+             * @example Nómina BBVA
+             */
+            accountName: string | null;
+            /**
+             * @description Estado de la importación.
+             * @example committed
+             * @enum {string}
+             */
+            status: "parsed" | "committed" | "failed";
+            /**
+             * @description Banco/institución detectada.
+             * @example BBVA
+             */
+            bank: string | null;
+            /**
+             * @description Moneda ISO 4217.
+             * @example MXN
+             */
+            currency: string | null;
+            /** @description Cuenta enmascarada (si el documento la muestra). */
+            accountNumberMasked: string | null;
+            /**
+             * @description Últimos 4 dígitos.
+             * @example 1234
+             */
+            last4: string | null;
+            /**
+             * @description Inicio del periodo (YYYY-MM-DD).
+             * @example 2026-11-01
+             */
+            periodFrom: string | null;
+            /**
+             * @description Fin del periodo (YYYY-MM-DD).
+             * @example 2026-11-30
+             */
+            periodTo: string | null;
+            /** @example 1000 */
+            openingBalance: number | null;
+            /** @example 1250.5 */
+            closingBalance: number | null;
+            /** @description Conteos de movimientos/borradores. */
+            counts: components["schemas"]["StatementImportCountsResponseDto"];
+            /** @description Conciliación de saldos del periodo. */
+            balance: components["schemas"]["StatementImportBalanceResponseDto"] | null;
+            /** @description Códigos de alerta agregados (ej. `balance_mismatch`, `possible_duplicate`). */
+            issues: string[];
+            /**
+             * Format: date-time
+             * @description Fecha de confirmación (ISO 8601).
+             */
+            committedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Fecha de creación (ISO 8601).
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Última actualización (ISO 8601).
+             */
+            updatedAt: string;
+            /** @description Encabezado completo detectado en el documento. */
+            header: Record<string, never>;
+            /** @description Borradores mapeados (listos para revisar o re-confirmar). */
+            drafts: components["schemas"]["StatementDraftResponseDto"][];
+            /** @description Chequeos completos (balance, conteos, issues, notes). */
+            checks: Record<string, never>;
+            /** @description Observaciones del modelo sobre el documento. */
+            notes: string[];
+            /** @description IDs de las transacciones creadas al confirmar (null si aún no se confirma). */
+            committedTransactionIds: string[] | null;
         };
         StatementCommitResponseDto: {
             /** @example e5f6a7b8-c9d0-1234-efab-345678901234 */
@@ -12085,33 +12337,51 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description Multipart con `file` (PDF) o JSON con `pdfBase64`/`text`. `merchantRules` puede ser un arreglo o un string JSON. */
+        /** @description Recomendado: multipart con `file` (PDF). Alternativa JSON: `pdfBase64` o `text`. Los campos opcionales pueden omitirse. `merchantRules` en multipart es un string JSON (ej. `[]`). */
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    /** Format: binary */
+                    /**
+                     * Format: binary
+                     * @description Estado de cuenta en PDF (máx. 15 MB).
+                     */
                     file?: string;
-                    /** Format: uuid */
+                    /**
+                     * Format: uuid
+                     * @description Cuenta propia (opcional). Obtén tus cuentas en GET /api/accounts.
+                     */
                     accountId?: string;
-                    text?: string;
-                    pdfBase64?: string;
-                    fileName?: string;
+                    /** @description Titular declarado (opcional). */
                     holderName?: string;
-                    /** @description Arreglo JSON de reglas */
+                    /** @description Nombre del archivo (opcional). */
+                    fileName?: string;
+                    /**
+                     * @description Arreglo JSON de reglas. Ejemplo: [] o [{"pattern":"netflix","concept":"Netflix"}]
+                     * @example []
+                     */
                     merchantRules?: string;
                     /** @default true */
                     includeSubAccounts?: boolean;
                 };
                 "application/json": {
-                    /** Format: binary */
+                    /**
+                     * Format: binary
+                     * @description Estado de cuenta en PDF (máx. 15 MB).
+                     */
                     file?: string;
-                    /** Format: uuid */
+                    /**
+                     * Format: uuid
+                     * @description Cuenta propia (opcional). Obtén tus cuentas en GET /api/accounts.
+                     */
                     accountId?: string;
-                    text?: string;
-                    pdfBase64?: string;
-                    fileName?: string;
+                    /** @description Titular declarado (opcional). */
                     holderName?: string;
-                    /** @description Arreglo JSON de reglas */
+                    /** @description Nombre del archivo (opcional). */
+                    fileName?: string;
+                    /**
+                     * @description Arreglo JSON de reglas. Ejemplo: [] o [{"pattern":"netflix","concept":"Netflix"}]
+                     * @example []
+                     */
                     merchantRules?: string;
                     /** @default true */
                     includeSubAccounts?: boolean;
@@ -12129,6 +12399,139 @@ export interface operations {
                         /** @example Estado de cuenta analizado exitosamente */
                         message?: string;
                     } & components["schemas"]["StatementParseResponseDto"];
+                };
+            };
+            /** @description Solicitud incorrecta */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autorizado / Token JWT inválido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicto con recurso existente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatementImportController_findAll: {
+        parameters: {
+            query?: {
+                /** @description Número de página (empieza en 1) */
+                pagina?: number;
+                /** @description Cantidad de registros por página */
+                registros?: number;
+                /** @description Texto a buscar */
+                buscar?: string;
+                /** @description Filtrar por estado de la importación. */
+                status?: "parsed" | "committed" | "failed";
+                /** @description Filtrar por cuenta propia asociada al estado de cuenta. */
+                accountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Historial paginado de importaciones de estados de cuenta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Historial de estados de cuenta obtenido exitosamente */
+                        message?: string;
+                        /** @example 10 */
+                        total?: number;
+                        data?: components["schemas"]["StatementImportSummaryResponseDto"][];
+                    };
+                };
+            };
+            /** @description Solicitud incorrecta */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autorizado / Token JWT inválido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicto con recurso existente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatementImportController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de la importación devuelto por `parse` o `GET /statement-imports`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detalle completo de la importación. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Importación de estado de cuenta obtenida exitosamente */
+                        message?: string;
+                    } & components["schemas"]["StatementImportDetailResponseDto"];
                 };
             };
             /** @description Solicitud incorrecta */

@@ -1,12 +1,34 @@
 <script setup lang="ts">
+import type { HistoryFilters } from '~/composables/useEstadosCuenta'
+import type { StatementImportSummary } from '~/types/statement-import'
+
 useHead({ title: 'Historial de estados de cuenta' })
+
+const router = useRouter()
+/** `reactive()` desenvuelve los refs del composable para el template. */
+const estados = reactive(useEstadosCuenta())
+
+onMounted(() => {
+  if (!estados.cuentas.length && !estados.loadingCatalogos) {
+    estados.loadCatalogos()
+  }
+  estados.cargarHistorial()
+})
+
+function cambiarFiltros(patch: Partial<HistoryFilters>) {
+  estados.cargarHistorial(patch)
+}
+
+function reabrir(item: StatementImportSummary) {
+  router.push({ path: '/estados-cuenta', query: { importacion: item.id } })
+}
 </script>
 
 <template>
   <div class="space-y-6">
     <AppToolbar
       title="Historial de estados de cuenta"
-      description="Bóveda de archivos subidos, metadatos y estado de importación"
+      description="Consultas guardadas: estado, periodo, saldos y conciliación de cada importación"
       hide-search
     >
       <template #actions>
@@ -20,47 +42,21 @@ useHead({ title: 'Historial de estados de cuenta' })
       </template>
     </AppToolbar>
 
-    <UCard
-      class="border border-white/10"
-      :ui="{ body: 'p-8 sm:p-12 flex flex-col items-center text-center gap-4' }"
-    >
-      <span class="flex items-center justify-center size-14 rounded-2xl bg-white/5 text-white/40">
-        <UIcon name="i-lucide-archive" class="size-8" />
-      </span>
-
-      <div class="flex flex-col gap-1 max-w-lg">
-        <h2 class="text-lg font-semibold text-white">Historial no disponible todavía</h2>
-        <p class="text-sm text-white/50">
-          El módulo <code class="text-white/70">statement-import</code> del backend hoy solo publica
-          <code class="text-white/70">POST /statement-imports/parse</code> y
-          <code class="text-white/70">POST /statement-imports/:id/commit</code>.
-          No existe un listado de importaciones ni un endpoint para recuperar el archivo guardado,
-          así que esta vista quedará vacía hasta que el backend lo exponga.
-        </p>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-2xl pt-2">
-        <div
-          v-for="faltante in [
-            { icon: 'i-lucide-list', titulo: 'Listado', detalle: 'GET /statement-imports con filtros y paginación' },
-            { icon: 'i-lucide-file-search', titulo: 'Archivo', detalle: 'GET /statement-imports/:id/file (stream o URL firmada)' },
-            { icon: 'i-lucide-rotate-ccw', titulo: 'Reintento', detalle: 'Reabrir un borrador o reintentar un commit fallido' },
-          ]"
-          :key="faltante.titulo"
-          class="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-left"
-        >
-          <UIcon :name="faltante.icon" class="size-4 text-white/35 mb-2" />
-          <p class="text-sm font-semibold text-white/80">{{ faltante.titulo }}</p>
-          <p class="text-xs text-white/45">{{ faltante.detalle }}</p>
-        </div>
-      </div>
-
-      <p class="text-xs text-white/35 max-w-lg">
-        Los metadatos sí quedan guardados en la base de datos
-        (<code class="text-white/50">statement_imports</code>), pero el frontend no puede consultarlos sin endpoint.
-      </p>
-
-      <UButton color="primary" variant="solid" icon="i-lucide-file-up" label="Ir al analizador" to="/estados-cuenta" />
+    <UCard class="border border-white/10" :ui="{ body: 'p-4 sm:p-6' }">
+      <EstadosCuentaHistorial
+        :items="estados.historial"
+        :total="estados.historialTotal"
+        :filtros="estados.historialFiltros"
+        :loading="estados.historialLoading"
+        :error="estados.historialError"
+        :cuentas="estados.cuentaOpts"
+        :reopening-id="null"
+        empty-title="Aún no hay estados de cuenta importados"
+        empty-description="Analiza tu primer PDF y aquí verás su estado, periodo, saldos y conciliación."
+        @filter="cambiarFiltros"
+        @refresh="estados.cargarHistorial()"
+        @reopen="reabrir"
+      />
     </UCard>
   </div>
 </template>

@@ -1,6 +1,9 @@
 import type {
   StatementCommitPayload,
   StatementCommitResponse,
+  StatementImportDetail,
+  StatementImportFilters,
+  StatementImportSummary,
   StatementParseResponse,
 } from '~/types/statement-import'
 import { useApi } from '~/composables/useApi'
@@ -53,4 +56,31 @@ export function commitStatementImport(importId: string, payload: StatementCommit
     method: 'POST',
     body: payload,
   })
+}
+
+export interface StatementImportPage {
+  data: StatementImportSummary[]
+  total: number
+}
+
+/**
+ * `GET /statement-imports` — historial paginado.
+ * El backend responde `{ message, total, data }`; normalizamos por si cambia.
+ */
+export async function listStatementImports(filters: StatementImportFilters = {}): Promise<StatementImportPage> {
+  const res = await useApi().api<{ data?: StatementImportSummary[], total?: number }>('/statement-imports', {
+    query: {
+      pagina: filters.pagina,
+      registros: filters.registros,
+      buscar: filters.buscar?.trim() || undefined,
+      status: filters.status || undefined,
+      accountId: filters.accountId || undefined,
+    },
+  })
+  return { data: res?.data ?? [], total: res?.total ?? 0 }
+}
+
+/** `GET /statement-imports/:id` — encabezado, borradores y checks guardados. */
+export function getStatementImport(importId: string) {
+  return useApi().api<StatementImportDetail>(`/statement-imports/${importId}`)
 }

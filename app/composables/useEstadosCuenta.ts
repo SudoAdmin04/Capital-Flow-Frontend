@@ -3,6 +3,8 @@ import { listCategories, type Category } from '~/services/categories.service'
 import { listDebts, type Debt } from '~/services/debts.service'
 import {
   commitStatementImport,
+  getStatementImport,
+  listStatementImports,
   parseStatement,
   validateStatementFile,
 } from '~/services/statement-import.service'
@@ -13,6 +15,8 @@ import type {
   StatementDraft,
   StatementDuplicateMatch,
   StatementDraftSource,
+  StatementImportStatus,
+  StatementImportSummary,
   StatementMappingChecks,
   StatementParseResponse,
   StatementRejectedMovement,
@@ -51,6 +55,15 @@ export interface ImportFilters {
   needsReview: boolean
   duplicates: boolean
   internal: boolean
+}
+
+/** Filtros del historial (`GET /statement-imports`). */
+export interface HistoryFilters {
+  pagina: number
+  registros: number
+  buscar: string
+  status: '' | StatementImportStatus
+  accountId: string
 }
 
 function toRow(draft: StatementDraft): DraftRow {
@@ -113,6 +126,20 @@ export const useEstadosCuenta = () => {
   const permitirDuplicados = ref(false)
   const omitirInvalidos = ref(false)
   const marcarConciliados = ref(false)
+
+  // --- historial de importaciones ---------------------------------------
+  const historial = ref<StatementImportSummary[]>([])
+  const historialTotal = ref(0)
+  const historialLoading = ref(false)
+  const historialError = ref<string | null>(null)
+  const cargandoImportacion = ref(false)
+  const historialFiltros = reactive<HistoryFilters>({
+    pagina: 1,
+    registros: 10,
+    buscar: '',
+    status: '',
+    accountId: '',
+  })
 
   // --- catálogos derivados ----------------------------------------------
   const cuentaById = computed(() => new Map(cuentas.value.map(c => [c.id, c])))
@@ -209,7 +236,7 @@ export const useEstadosCuenta = () => {
     return {
       detectados: checks?.counts.movements ?? filas.value.length,
       borradores: filas.value.length,
-      rechazados: resultado.value?.rejected.length ?? 0,
+      rechazados: resultado.value?.rejected.length || checks?.counts.rejected || 0,
       requierenRevision: filas.value.filter(r => r.needsReview).length,
       duplicados: filas.value.filter(r => r.possibleDuplicate).length,
       seleccionados: filas.value.filter(r => r.selected).length,
@@ -263,6 +290,91 @@ export const useEstadosCuenta = () => {
       catalogosError.value = getApiMessage(e, 'No se pudieron cargar cuentas, categorías y deudas')
     } finally {
       loadingCatalogos.value = false
+    }
+  }
+
+  // --- acciones de historial ---------------------------------------------
+  /** Carga el historial aplicando los filtros vigentes (o un parche puntual). */
+  async function cargarHistorial(patch: Partial<HistoryFilters> = {}) {
+    Object.assign(historialFiltros, patch)
+    historialLoading.value = true
+    historialError.value = null
+    try {
+      const res = await listStatementImports({
+        pagina: historialFiltros.pagina,
+        registros: historialFiltros.registros,
+        buscar: historialFiltros.buscar,
+        status: historialFiltros.status || undefined,
+        accountId: historialFiltros.accountId || undefined,
+      })
+      historial.value = res.data
+      historialTotal.value = res.total
+    } catch (e: unknown) {
+      historialError.value = getApiMessage(e, 'No se pudo cargar el historial de estados de cuenta')
+    } finally {
+      historialLoading.value = false
+    }
+  }
+
+  /**
+   * Reabre una importación guardada en modo revisión. Solo las importaciones en
+   * estado `parsed` aceptan commit: `committed` ya creó sus movimientos y
+   * `failed` no tiene borradores confiables.
+   */
+  async function abrirImportacion(id: string): Promise<boolean> {
+    if (!id) return false
+    cargandoImportacion.value = true
+    try {
+      const detalle = await getStatementImport(id)
+
+      if (detalle.status !== 'parsed') {
+        toast.add({
+          title: detalle.status === 'committed' ? 'Importación ya confirmada' : 'Importación fallida',
+          description: detalle.status === 'committed'
+            ? 'Sus movimientos ya están registrados. Puedes consultarla en el historial.'
+            : 'El análisis no generó borradores reutilizables. Vuelve a subir el PDF.',
+          color: 'warning',
+          icon: 'i-lucide-info',
+        })
+        return false
+      }
+
+      resultado.value = {
+        importId: detalle.id,
+        status: detalle.status,
+        accountId: detalle.accountId,
+        header: detalle.header,
+        drafts: detalle.drafts,
+        rejected: [],
+        checks: detalle.checks,
+      }
+      filas.value = detalle.drafts.map(toRow)
+      cuentaDestino.value = detalle.accountId
+      commitResult.value = null
+      commitError.value = null
+      parseError.value = null
+      permitirDuplicados.value = false
+      omitirInvalidos.value = false
+      marcarConciliados.value = false
+      Object.assign(filtros, { search: '', needsReview: false, duplicates: false, internal: false })
+
+      toast.add({
+        title: 'Importación reabierta',
+        description: `${detalle.drafts.length} ${detalle.drafts.length === 1 ? 'movimiento listo' : 'movimientos listos'} para revisar.`,
+        color: 'success',
+        icon: 'i-lucide-history',
+      })
+      return true
+    } catch (e: unknown) {
+      toast.add({
+        title: 'No se pudo abrir la importación',
+        description: getApiMessage(e, 'Verifica que la importación exista y te pertenezca.'),
+        color: 'error',
+        icon: 'i-lucide-triangle-alert',
+      })
+      return false
+    } finally {
+      cargandoImportacion.value = false
     }
   }
 
@@ -321,6 +433,7 @@ export const useEstadosCuenta = () => {
         color: 'success',
         icon: 'i-lucide-circle-check',
       })
+      await cargarHistorial()
     } catch (e: unknown) {
       parseError.value = getApiMessage(e, 'No se pudo analizar el estado de cuenta')
     } finally {
@@ -447,6 +560,7 @@ export const useEstadosCuenta = () => {
         color: 'success',
         icon: 'i-lucide-circle-check',
       })
+      await cargarHistorial()
     } catch (e: unknown) {
       commitError.value = getApiMessage(e, 'No se pudo confirmar la importación')
     } finally {
@@ -468,6 +582,9 @@ export const useEstadosCuenta = () => {
     setTipo, toggleFila, toggleTodas, toggleExpandida, aplicarCategoriaMasiva,
     // resumen
     resumen, balance, alertas, notasModelo, rechazados, hayDescuadre,
+    // historial
+    historial, historialTotal, historialLoading, historialError, historialFiltros,
+    cargarHistorial, cargandoImportacion, abrirImportacion,
     // commit
     committing, commitError, commitResult, permitirDuplicados, omitirInvalidos, marcarConciliados,
     puedeConfirmar, registrara, omitidasEnCommit, confirmar,

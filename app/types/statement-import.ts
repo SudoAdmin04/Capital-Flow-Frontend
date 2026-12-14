@@ -125,6 +125,59 @@ export interface StatementParseResponse {
   checks: StatementMappingChecks
 }
 
+/** Conteos agregados de una importación guardada (`GET /statement-imports`). */
+export interface StatementImportCounts {
+  movements: number
+  drafts: number
+  rejected: number
+  needsReview: number
+  possibleDuplicates: number
+}
+
+/** Fila del historial devuelta por `GET /statement-imports`. */
+export interface StatementImportSummary {
+  id: string
+  accountId: string
+  accountName: string | null
+  status: StatementImportStatus
+  bank: string | null
+  currency: string | null
+  accountNumberMasked: string | null
+  last4: string | null
+  periodFrom: string | null
+  periodTo: string | null
+  openingBalance: number | null
+  closingBalance: number | null
+  counts: StatementImportCounts
+  balance: StatementBalanceCheck | null
+  issues: string[]
+  committedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/**
+ * Detalle de `GET /statement-imports/:id`. Incluye encabezado y borradores
+ * completos, pero NO las filas rechazadas (solo `checks.counts.rejected`) ni
+ * el PDF original: el backend no guarda el archivo.
+ */
+export interface StatementImportDetail extends StatementImportSummary {
+  header: StatementHeader
+  drafts: StatementDraft[]
+  checks: StatementMappingChecks
+  notes: string[]
+  committedTransactionIds: string[] | null
+}
+
+/** Query de `GET /statement-imports` (hereda `pagina`, `registros` y `buscar`). */
+export interface StatementImportFilters {
+  pagina?: number
+  registros?: number
+  buscar?: string
+  status?: StatementImportStatus
+  accountId?: string
+}
+
 /** Corrección puntual reenviada en el commit. Solo se aplican valores "truthy". */
 export interface StatementDraftOverride {
   index: number

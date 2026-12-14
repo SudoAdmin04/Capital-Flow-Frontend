@@ -1,16 +1,39 @@
 <script setup lang="ts">
+import type { HistoryFilters } from '~/composables/useEstadosCuenta'
+import type { StatementImportSummary } from '~/types/statement-import'
 import { formatMoney } from '~/utils/format'
 
 useHead({ title: 'Estados de cuenta' })
 
+const route = useRoute()
+const router = useRouter()
+
 /** `reactive()` desenvuelve los refs: el template usa `estados.filas`, no `estados.filas.value`. */
 const estados = reactive(useEstadosCuenta())
 
-onMounted(() => {
-  if (!estados.cuentas.length && !estados.loadingCatalogos) {
-    estados.loadCatalogos()
+onMounted(async () => {
+  const tareas: Promise<unknown>[] = []
+  if (!estados.cuentas.length && !estados.loadingCatalogos) tareas.push(estados.loadCatalogos())
+  tareas.push(estados.cargarHistorial({ pagina: 1, registros: 5 }))
+  await Promise.allSettled(tareas)
+
+  // Deep link `/estados-cuenta?importacion=<id>`: retoma la revisión guardada.
+  const importId = route.query.importacion
+  if (typeof importId === 'string' && importId) {
+    await estados.abrirImportacion(importId)
+    const query = { ...route.query }
+    delete query.importacion
+    await router.replace({ query })
   }
 })
+
+async function cambiarFiltrosHistorial(patch: Partial<HistoryFilters>) {
+  await estados.cargarHistorial(patch)
+}
+
+async function reabrirImportacion(item: StatementImportSummary) {
+  await estados.abrirImportacion(item.id)
+}
 
 const hayRevision = computed(() => !!estados.resultado && !estados.commitResult)
 
@@ -85,9 +108,26 @@ function limpiarFiltros() {
       </template>
     </AppToolbar>
 
+    <!-- Abriendo una importación guardada -->
+    <UCard
+      v-if="estados.cargandoImportacion && !estados.resultado"
+      class="border border-white/10"
+      :ui="{ body: 'p-8 sm:p-12 flex flex-col items-center text-center gap-4' }"
+    >
+      <span class="flex items-center justify-center size-14 rounded-2xl bg-primary-500/10 text-primary-400">
+        <UIcon name="i-lucide-loader-circle" class="size-8 animate-spin" />
+      </span>
+      <div class="flex flex-col gap-1">
+        <h2 class="text-lg font-semibold text-white">Abriendo importación guardada…</h2>
+        <p class="text-sm text-white/50 max-w-md">
+          Recuperando encabezado, borradores y conciliación para retomar la revisión.
+        </p>
+      </div>
+    </UCard>
+
     <!-- Resultado del commit -->
     <EstadosCuentaResultado
-      v-if="estados.commitResult"
+      v-else-if="estados.commitResult"
       :result="estados.commitResult"
       :import-id="estados.resultado?.importId ?? ''"
       :conciliados="estados.marcarConciliados"
@@ -222,10 +262,11 @@ function limpiarFiltros() {
       </UCard>
     </template>
 
-    <!-- Subida -->
-    <div v-else class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-      <UCard
-        v-if="estados.parsing"
+    <!-- Subida + historial reciente -->
+    <template v-else>
+      <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
+        <UCard
+          v-if="estados.parsing"
         class="border border-white/10"
         :ui="{ body: 'p-8 sm:p-12 flex flex-col items-center text-center gap-4' }"
       >
@@ -304,6 +345,54 @@ function limpiarFiltros() {
           </ul>
         </UCard>
       </aside>
-    </div>
+      </div>
+
+      <UCard class="border border-white/10" :ui="{ body: 'p-4 sm:p-6 flex flex-col gap-4' }">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-history" class="size-4 text-white/50 shrink-0" />
+            <h2 class="text-sm font-bold text-white tracking-wide">Importaciones recientes</h2>
+            <UBadge v-if="estados.historialTotal" color="neutral" variant="soft" size="sm">
+              {{ estados.historialTotal }}
+            </UBadge>
+          </div>
+          <div class="flex items-center gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              icon="i-lucide-refresh-cw"
+              label="Actualizar"
+              :loading="estados.historialLoading"
+              @click="estados.cargarHistorial({ pagina: 1, registros: 5 })"
+            />
+            <UButton
+              to="/estados-cuenta/historial"
+              color="primary"
+              variant="soft"
+              size="xs"
+              trailing-icon="i-lucide-arrow-right"
+              label="Ver historial completo"
+            />
+          </div>
+        </div>
+
+        <EstadosCuentaHistorial
+          compact
+          :items="estados.historial"
+          :total="estados.historialTotal"
+          :filtros="estados.historialFiltros"
+          :loading="estados.historialLoading"
+          :error="estados.historialError"
+          :cuentas="estados.cuentaOpts"
+          :reopening-id="null"
+          empty-title="Aún no hay importaciones guardadas"
+          empty-description="El análisis de cada PDF queda guardado aquí; los pendientes se pueden reabrir para revisarlos."
+          @filter="cambiarFiltrosHistorial"
+          @refresh="estados.cargarHistorial({ pagina: 1, registros: 5 })"
+          @reopen="reabrirImportacion"
+        />
+      </UCard>
+    </template>
   </div>
 </template>
