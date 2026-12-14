@@ -1252,6 +1252,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exports/dashboard/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar Dashboard completo a PDF
+         * @description Genera y descarga un documento PDF profesional con el resumen general del dashboard (KPIs, ingresos, egresos, saldos) para el periodo y filtros indicados.
+         */
+        get: operations["ExportsController_exportDashboardPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/dashboard/xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar Dashboard completo a Excel (XLSX)
+         * @description Genera y descarga una hoja de cálculo Excel con múltiples pestañas conteniendo el resumen de KPIs, ingresos, egresos y estado financiero global.
+         */
+        get: operations["ExportsController_exportDashboardXlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/transactions/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar listado de transacciones a PDF
+         * @description Genera y descarga un reporte PDF con el listado de transacciones filtradas por fechas, tipo, estado, categoría y cuenta.
+         */
+        get: operations["ExportsController_exportTransactionsPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/transactions/xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar listado de transacciones a Excel (XLSX)
+         * @description Genera y descarga una hoja de cálculo Excel con todas las transacciones filtradas para análisis detallado y contabilidad.
+         */
+        get: operations["ExportsController_exportTransactionsXlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health check (DB connectivity) para Render */
+        get: operations["HealthController_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/screens": {
         parameters: {
             query?: never;
@@ -1526,11 +1623,51 @@ export interface paths {
         };
         /**
          * Ejecutar seed de datos iniciales
-         * @description Carga idempotente del ambiente de prueba: roles, pantallas (con módulo y jerarquía), usuarios, permisos role-pantalla y datos financieros de ejemplo del superAdmin (cuentas, categorías, deudas, transacciones, presupuestos, metas y notificaciones). Re-ejecutable, no borra datos.
+         * @description Carga idempotente del ambiente de prueba: roles, pantallas (con módulo y jerarquía), usuarios, permisos role-pantalla y datos financieros de ejemplo del superAdmin (cuentas, categorías, deudas, transacciones, presupuestos, metas y notificaciones). Re-ejecutable, no borra datos. En producción exige el header x-seed-token con el valor de SEED_TOKEN.
          */
         get: operations["SeedController_executeSeed"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/statement-imports/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analizar un estado de cuenta (PDF o texto) y devolver borradores
+         * @description Extrae encabezado + movimientos con un modelo de lenguaje (agnóstico al banco), los mapea a `CreateTransactionDto` aplicando reglas de comercio, valida categorías/cuentas, concilia saldos y detecta posibles duplicados. Devuelve `importId` para el commit.
+         */
+        post: operations["StatementImportController_parse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/statement-imports/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guardar los movimientos revisados de una importación
+         * @description Revalida cada borrador contra los catálogos actuales, aplica correcciones por índice y guarda todo en una transacción TypeORM. Omite posibles duplicados salvo `allowPossibleDuplicates=true`.
+         */
+        post: operations["StatementImportController_commit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4732,6 +4869,162 @@ export interface components {
              * @example false
              */
             isRead: boolean;
+        };
+        StatementDraftResponseDto: {
+            /**
+             * @description Índice del movimiento extraído.
+             * @example 0
+             */
+            index: number;
+            /** @description Borrador compatible con `CreateTransactionDto` (transferencias sin `categoryId`). */
+            transaction: Record<string, never>;
+            /** @description Datos originales de la fila + sugerencia del modelo. */
+            source: Record<string, never>;
+            /**
+             * @description `true` si requiere corrección o confirmación manual.
+             * @example false
+             */
+            needsReview: boolean;
+            /** @description Códigos de alerta (`missing_category`, `category_kind_mismatch`, `possible_duplicate`, ...). */
+            warnings: string[];
+            /**
+             * @description Posible duplicado contra una transacción ya guardada.
+             * @example false
+             */
+            possibleDuplicate: boolean;
+            /** @description Transacción existente que coincide, si aplica. */
+            duplicateOf: Record<string, never> | null;
+            /** @description Regla de comercio aplicada, si aplica. */
+            appliedRule: Record<string, never> | null;
+        };
+        StatementRejectedResponseDto: {
+            /** @example 3 */
+            index: number;
+            /** @example 2025-10-05 */
+            date: string;
+            /** @example 120.5 */
+            amount: number;
+            /** @example COMPRA POS */
+            rawConcept: string;
+            /**
+             * @description Motivo (`invalid_date`, `non_positive_amount`, `sub_account_skipped`, `duplicate_in_statement`).
+             * @example invalid_date
+             */
+            reason: string;
+        };
+        StatementParseResponseDto: {
+            /**
+             * @description ID de la sesión de importación para el commit.
+             * @example e5f6a7b8-c9d0-1234-efab-345678901234
+             */
+            importId: string;
+            /**
+             * @description Estado de la importación.
+             * @example parsed
+             */
+            status: string;
+            /**
+             * Format: uuid
+             * @description Cuenta propia asociada al estado de cuenta.
+             */
+            accountId: string;
+            /** @description Encabezado detectado (banco, moneda, periodo, saldos). */
+            header: Record<string, never>;
+            /** @description Borradores listos para revisión. */
+            drafts: components["schemas"]["StatementDraftResponseDto"][];
+            /** @description Filas descartadas con su motivo. */
+            rejected: components["schemas"]["StatementRejectedResponseDto"][];
+            /** @description Conciliación de saldos, conteos y códigos de alerta. */
+            checks: Record<string, never>;
+        };
+        StatementCommitResponseDto: {
+            /** @example e5f6a7b8-c9d0-1234-efab-345678901234 */
+            importId: string;
+            /** @example committed */
+            status: string;
+            /**
+             * @description Transacciones creadas.
+             * @example 12
+             */
+            created: number;
+            /** @description IDs de las transacciones creadas. */
+            transactionIds: string[];
+            /** @description Índices omitidos por ser posibles duplicados. */
+            skippedDuplicates: number[];
+            /** @description Borradores inválidos omitidos con `skipInvalid`. */
+            skippedInvalid: Record<string, never>[];
+        };
+        StatementDraftOverrideDto: {
+            /**
+             * @description Índice del borrador en `drafts` (0-based).
+             * @example 0
+             */
+            index: number;
+            /**
+             * @description Cambiar el tipo (limpia categoría/destino según las reglas).
+             * @enum {string}
+             */
+            type?: "income" | "expense" | "transfer";
+            /**
+             * Format: uuid
+             * @description Cuenta origen (UUID propia).
+             */
+            accountId?: string;
+            /**
+             * Format: uuid
+             * @description Cuenta destino propia (solo transferencias).
+             */
+            destinationAccountId?: string;
+            /**
+             * Format: uuid
+             * @description Categoría propia compatible con el tipo.
+             */
+            categoryId?: string;
+            /**
+             * Format: uuid
+             * @description Deuda propia vinculada.
+             */
+            debtId?: string;
+            /**
+             * @description Monto positivo con hasta 2 decimales.
+             * @example 850.75
+             */
+            amount?: number;
+            /**
+             * @description Fecha contable YYYY-MM-DD.
+             * @example 2025-10-05
+             */
+            date?: string;
+            /** @description Concepto corto. */
+            concept?: string;
+            /** @description Detalle largo. */
+            description?: string;
+            /** @description Referencia/folio. */
+            reference?: string;
+            /**
+             * @description Medio de pago.
+             * @enum {string}
+             */
+            paymentMethod?: "bank_transfer" | "debit_card" | "credit_card" | "cash";
+            /**
+             * @description Estado inicial del movimiento.
+             * @enum {string}
+             */
+            status?: "pending" | "reconciled";
+        };
+        CommitStatementImportDto: {
+            /** @description Correcciones por índice de borrador. Se revalidan antes de guardar. */
+            overrides?: components["schemas"]["StatementDraftOverrideDto"][];
+            /**
+             * @description Guardar también los movimientos marcados como posible duplicado. Por defecto `false`.
+             * @default false
+             */
+            allowPossibleDuplicates: boolean;
+            /**
+             * @description Omitir borradores inválidos en lugar de fallar todo el lote. Por defecto `false`.
+             * @default false
+             */
+            skipInvalid: boolean;
         };
     };
     responses: never;
@@ -10000,6 +10293,159 @@ export interface operations {
             };
         };
     };
+    ExportsController_exportDashboardPdf: {
+        parameters: {
+            query?: {
+                /** @description Año del periodo. Por defecto el actual (UTC). */
+                year?: number;
+                /** @description Mes del periodo (1-12). Por defecto el actual (UTC). */
+                month?: number;
+                /** @description Granularidad: `monthly` (defecto), `quarterly` (trimestre del mes) o `annual` (año completo). Equivale a los botones Mensual/Trimestral/Anual. */
+                granularity?: "monthly" | "quarterly" | "annual";
+                /** @description Filtra movimientos por cuenta (origen o destino). Equivale al dropdown "Cuenta Principal". Sin filtro usa todas. */
+                accountId?: string;
+                /** @description Filtra movimientos por medio de pago. Equivale al filtro "Todos los métodos". Sin filtro usa todos. */
+                paymentMethod?: "bank_transfer" | "debit_card" | "credit_card" | "cash";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExportsController_exportDashboardXlsx: {
+        parameters: {
+            query?: {
+                /** @description Año del periodo. Por defecto el actual (UTC). */
+                year?: number;
+                /** @description Mes del periodo (1-12). Por defecto el actual (UTC). */
+                month?: number;
+                /** @description Granularidad: `monthly` (defecto), `quarterly` (trimestre del mes) o `annual` (año completo). Equivale a los botones Mensual/Trimestral/Anual. */
+                granularity?: "monthly" | "quarterly" | "annual";
+                /** @description Filtra movimientos por cuenta (origen o destino). Equivale al dropdown "Cuenta Principal". Sin filtro usa todas. */
+                accountId?: string;
+                /** @description Filtra movimientos por medio de pago. Equivale al filtro "Todos los métodos". Sin filtro usa todos. */
+                paymentMethod?: "bank_transfer" | "debit_card" | "credit_card" | "cash";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExportsController_exportTransactionsPdf: {
+        parameters: {
+            query?: {
+                /** @description Número de página (empieza en 1). */
+                page?: number;
+                /** @description Registros por página. */
+                limit?: number;
+                /** @description Fecha inicial inclusiva (YYYY-MM-DD). */
+                from?: string;
+                /** @description Fecha final inclusiva (YYYY-MM-DD). */
+                to?: string;
+                /** @description Filtrar por tipo de movimiento. */
+                type?: "income" | "expense" | "transfer";
+                /** @description Filtrar por estado de conciliación. */
+                status?: "pending" | "reconciled";
+                /** @description Filtrar por medio de pago. */
+                paymentMethod?: "bank_transfer" | "debit_card" | "credit_card" | "cash";
+                /** @description Rubro o partida. Si es un rubro, incluye sus partidas. */
+                categoryId?: string;
+                /** @description Cuenta origen o destino. */
+                accountId?: string;
+                /** @description Búsqueda por texto en concepto, descripción o referencia. */
+                search?: string;
+                /** @description Orden por fecha contable. */
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExportsController_exportTransactionsXlsx: {
+        parameters: {
+            query?: {
+                /** @description Número de página (empieza en 1). */
+                page?: number;
+                /** @description Registros por página. */
+                limit?: number;
+                /** @description Fecha inicial inclusiva (YYYY-MM-DD). */
+                from?: string;
+                /** @description Fecha final inclusiva (YYYY-MM-DD). */
+                to?: string;
+                /** @description Filtrar por tipo de movimiento. */
+                type?: "income" | "expense" | "transfer";
+                /** @description Filtrar por estado de conciliación. */
+                status?: "pending" | "reconciled";
+                /** @description Filtrar por medio de pago. */
+                paymentMethod?: "bank_transfer" | "debit_card" | "credit_card" | "cash";
+                /** @description Rubro o partida. Si es un rubro, incluye sus partidas. */
+                categoryId?: string;
+                /** @description Cuenta origen o destino. */
+                accountId?: string;
+                /** @description Búsqueda por texto en concepto, descripción o referencia. */
+                search?: string;
+                /** @description Orden por fecha contable. */
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HealthController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ScreensController_findAll: {
         parameters: {
             query?: never;
@@ -11615,7 +12061,9 @@ export interface operations {
     SeedController_executeSeed: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "x-seed-token": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -11623,6 +12071,161 @@ export interface operations {
         responses: {
             /** @description Seed ejecutado correctamente. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatementImportController_parse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Multipart con `file` (PDF) o JSON con `pdfBase64`/`text`. `merchantRules` puede ser un arreglo o un string JSON. */
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                    /** Format: uuid */
+                    accountId?: string;
+                    text?: string;
+                    pdfBase64?: string;
+                    fileName?: string;
+                    holderName?: string;
+                    /** @description Arreglo JSON de reglas */
+                    merchantRules?: string;
+                    /** @default true */
+                    includeSubAccounts?: boolean;
+                };
+                "application/json": {
+                    /** Format: binary */
+                    file?: string;
+                    /** Format: uuid */
+                    accountId?: string;
+                    text?: string;
+                    pdfBase64?: string;
+                    fileName?: string;
+                    holderName?: string;
+                    /** @description Arreglo JSON de reglas */
+                    merchantRules?: string;
+                    /** @default true */
+                    includeSubAccounts?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Borradores de transacción generados para revisión. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Estado de cuenta analizado exitosamente */
+                        message?: string;
+                    } & components["schemas"]["StatementParseResponseDto"];
+                };
+            };
+            /** @description Solicitud incorrecta */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autorizado / Token JWT inválido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicto con recurso existente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error interno del servidor */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatementImportController_commit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de la importación devuelto por `parse`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitStatementImportDto"];
+            };
+        };
+        responses: {
+            /** @description Transacciones creadas en una única transacción. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Importación confirmada exitosamente */
+                        message?: string;
+                    } & components["schemas"]["StatementCommitResponseDto"];
+                };
+            };
+            /** @description Solicitud incorrecta */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autorizado / Token JWT inválido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicto con recurso existente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error interno del servidor */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

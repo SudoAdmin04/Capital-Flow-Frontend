@@ -25,7 +25,7 @@ const FALLBACK_ICON = 'i-lucide-layout-dashboard'
 const CONFIG_ROOT = '/configuracion'
 const SYNTHETIC_CONFIG_ID = -1
 
-const MAIN_ORDER = ['/dashboard', '/transacciones', '/presupuestos', '/analiticas', '/cuentas', '/configuracion']
+const MAIN_ORDER = ['/dashboard', '/transacciones', '/presupuestos', '/analiticas', '/cuentas', '/estados-cuenta', '/configuracion']
 const MODULE_ORDER = ['finanzas', 'administracion', 'seguridad', 'sistema', 'configuracion', 'general']
 
 const MODULE_LABELS: Record<string, string> = {

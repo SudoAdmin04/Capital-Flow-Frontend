@@ -7,7 +7,6 @@ useHead({ title: 'Cuentas' })
 const { items, total, loading, resumen, summary, loadingSummary, distribucion, loadingDistribucion, conciliacion, loadingConciliacion, fetchPaginado, fetchInsights, remove, toggleActive, setPrimary, filter } = useCuentas()
 const auth = useAuthStore()
 const permisos = usePermisosStore()
-const toast = useToast()
 const currency = computed(() => auth.user?.currency || 'MXN')
 const puedeCrear = computed(() => permisos.can('/cuentas', 'canCreate'))
 const puedeEditar = computed(() => permisos.can('/cuentas', 'canUpdate'))
@@ -135,7 +134,7 @@ async function handleSetPrimary(cuenta: Account) {
 }
 
 function handleImportExtracto() {
-  toast.add({ title: 'Próximamente', description: 'La importación de extractos (CSV / OFX) aún no está disponible.', color: 'neutral', icon: 'i-lucide-file-up' })
+  navigateTo('/estados-cuenta')
 }
 
 onMounted(async () => {
