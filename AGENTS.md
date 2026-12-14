@@ -1,44 +1,54 @@
 # AGENTS.md — frontend (Nuxt 4)
 
-Nuxt 4 + Vue 3 + @nuxt/ui v4 + Pinia + Tailwind v4. Source lives in `app/`. Backend is sibling `../backend/`.
+Nuxt 4 + Vue 3 + @nuxt/ui v4 + Pinia + Tailwind v4. Source in `app/`; backend is sibling `../backend/`. UI copy is **Spanish (es-MX)** — write new strings in Spanish.
 
 ## Commands (pnpm only)
 
-- `pnpm install` — repo uses `pnpm-lock.yaml`; never npm/yarn.
-- `pnpm dev` = `pnpm generate:types && nuxt dev`. Fails unless backend is up (types fetch from `$SWAGGER_URL`).
-- `pnpm generate:types` — regenerates `app/types/api.d.ts` via `dotenv + cross-var openapi-typescript $SWAGGER_URL`.
-- `pnpm build` / `pnpm preview` / `pnpm generate` — build / preview / static.
-- No test, lint, or typecheck scripts (`vue-tsc` is installed but unwired). Don't invent them.
-- If pnpm errors `ERR_PNPM_IGNORED_BUILDS`, run `pnpm approve-builds` (`pnpm-workspace.yaml` `allowBuilds` policy) and retry.
+- `pnpm install` — `pnpm-lock.yaml`; never npm/yarn. `postinstall` runs `nuxt prepare`.
+- `pnpm dev` = `pnpm generate:types && nuxt dev` — **requires the backend up** at `$SWAGGER_URL`, otherwise the typegen step fails before Nuxt starts.
+- `pnpm exec nuxt dev` — same server without typegen (useful when backend is down; `app/types/api.d.ts` is committed).
+- `pnpm generate:types` — regenerates `app/types/api.d.ts` from `$SWAGGER_URL`.
+- `pnpm build` / `pnpm preview` / `pnpm generate`.
+- **No test, lint, or typecheck scripts** (no test files exist; `vue-tsc` is installed but unwired). Don't invent them.
 
-## Env + ports (verify before running)
+## Setup + ports
 
-- Dev server is `:5002` (`nuxt.config devServer`, `NITRO_PORT=5002`), not the Nuxt default `:3000`.
-- Backend per `.env` is `http://localhost:4002` (old docs said `:3001` — stale).
-- `.env` is gitignored, no `.env.example`, and the current `.env` is broken: duplicate `SWAGGER_URL` lines (4001 vs 4002) and a malformed `NUXT_PUBLIC_FILES:` line (missing `=`, unclosed quote). Fix it before `dev`/`generate:types`.
-- `nuxt.config runtimeConfig.public.apiUrl` is empty in code, filled by `NUXT_PUBLIC_API_URL` at runtime. Use `useRuntimeConfig().public.apiUrl`; never hardcode URLs.
+- Dev server is **:5002** (`devServer.port` + `NITRO_PORT=5002`). README's `localhost:3000` is stale starter boilerplate; ignore it.
+- `.env` is gitignored and there is **no `.env.example`** — create it with: `SWAGGER_URL`, `NUXT_PUBLIC_API_URL` (must include the `/api` suffix), `NITRO_PORT=5002`. (`NUXT_PUBLIC_SOCKET_URL`, `NUXT_PUBLIC_FILES` are currently set-but-unused in code.)
+- `nuxt.config.ts` commits `devServer.host: '[IP_ADDRESS]'` — a literal placeholder. If `pnpm dev` can't bind, replace with `'0.0.0.0'` or `'localhost'`.
+- `pnpm-workspace.yaml` sets `allowBuilds: false` for `core-js`/`esbuild`/`vue-demi`; don't run `pnpm approve-builds` to "fix" ignored build warnings.
 
-## API client — broken, check imports before adding calls
+## Auth — the non-obvious part
 
-- Real client is `app/plugins/api.ts` (`$fetch.create`, provided as `$api`): `baseURL` is `config.public.apiUrl` as-is (no `/api` appended), token from `useCookie('auth_token')` only, 401 → `authStore.refreshSession()` retry once else `logout()`.
-- `app/composables/useApi.ts` does not exist, but all 8 files in `app/services/*.service.ts` still do `import { useApi } from '~/composables/useApi'` — those imports fail. Don't copy the service pattern until it's migrated to `$api` (or restore `useApi`).
-- Path convention vs `.env` (`NUXT_PUBLIC_API_URL=http://localhost:4002/api`, already has `/api`): prefix-less service paths (`/transactions`, `/reports/dashboard`, `/auth/me`) are correct; `auth.service.ts` `/api/auth/login|register` double-prefixes to `/api/api/auth/*`. `auth.store.ts` bypasses the plugin with `` `${apiUrl}/auth/login|refresh` `` (correct under current env).
-- Store path is plural `app/stores/*`, but `app/plugins/api.ts`, `app/plugins/auth-init.ts`, and composables (`useCatalogos`, `useMenu`, `useNotificaciones`, `usePermisos`, `useUsuarios`) import `~/store/*` (singular) — broken. Use `~/stores/*`.
-- Dead `app/composables/useAuth.ts` imports `~/services/auth.repository`, `~/services/usuarios.respository` (typo), `~/types/auth` — none exist. The working auth is `app/stores/auth.store.ts` + `app/services/auth.service.ts` (different login shapes: `{email,password}` vs `{nombreUsuario,contrasena}` — check backend DTO).
-- Dashboard reads go through `useDashboardData` (`useAsyncData` key `dashboard-report`, shared by layout + page — don't duplicate the fetch).
+- The access JWT embeds `permisos` (~4.8KB) and **exceeds the ~4KB cookie limit**, so the browser silently drops the `auth_token` cookie. Token resolution order is Pinia → `localStorage.auth_token` → cookie; `auth_flag` (1-byte cookie) is the SSR "has session" signal. Do not "simplify" auth to cookie-only.
+- `auth.store.refreshSession()` calls raw `$fetch(`${config.public.apiUrl}/auth/refresh`)` on purpose — using `$api`/`useApi` would recurse into the 401 handler. Leave it bypassing the plugin.
+- 401 flow lives in `app/plugins/api.ts`: refresh-before-request when expired, single-flight `refreshPromise` in the store, one retry flagged `_retried`, then a single `logout()`.
+- `app/middleware/auth.global.ts` guards every route: server checks cookie/`auth_flag`, client checks Pinia token; forbidden routes `throw createError({ statusCode: 404 })` (hidden, not 403) via `permisosStore.can(path)`. Opt out with a flat `definePageMeta({ skipPermissionCheck: true })` (only `/perfil` does).
 
-## Auth + routing
+## API + data conventions
 
-- `app/middleware/auth.global.ts` runs on every route: server reads `auth_token` cookie, client reads Pinia + `auth_screens` localStorage; unauthenticated → `/login`; logged-in on `/login` → `/`; other routes checked via `permisos.store can(path)` (throws 404 to hide forbidden pages). Routes needing exemption set `meta.skipPermissionCheck`.
-- `app/middleware/guest.ts` references `auth.isLoggedIn`, which does not exist (store exposes `isAuthenticated`) — broken, don't copy it. `pages/dashboard.vue` sets `middleware: 'auth'`, but only `auth.global.ts` + `guest.ts` exist — that named reference resolves to nothing.
-- `routeRules: { '/': { redirect: '/dashboard' } }`, `colorMode.preference: 'dark'`. Layouts: `auth` / `dashboard` / `default` (+ `login`).
+- `runtimeConfig.public.apiUrl` is filled by `NUXT_PUBLIC_API_URL` and **already ends in `/api`** — service paths are prefix-less (`/auth/login`, `/dashboard/overview`). Never hardcode URLs or add `/api`.
+- Adding an endpoint: pure function in `app/services/*.service.ts` typed from `components['schemas'][...]` in `~/types/api`, calling `useApi().api<T>(path, opts)`.
+- Adding a screen: `app/composables/use<Dominio>.ts` (refs + `useToast()` + `getApiMessage()` from `~/utils/api-error`), zod schema in `app/schemas/*.schema.ts` (`createSchema`/`editSchema` exports), `UForm` inside `app/components/<dominio>/Drawer.vue`, page in `app/pages/<dominio>/index.vue`.
+- Gate action buttons with `permisos.can(path, 'canCreate' | 'canUpdate' | 'canDelete')`, not `auth.isAdmin`.
+- Dashboard: use `useDashboardData()` only. It owns global state keys (`dashboard-period`, `dashboard-account-id`, …) and four `useAsyncData` keys (`dashboard-overview`, `dashboard-breakdown`, `dashboard-debts`, `dashboard-savings`); new fetches under those keys would collide.
+- Money/date formatting: `~/utils/format.ts` (`formatMoney`, `formatCompact`, `formatDate`, `monthYearLabel`, `num`) — es-MX `Intl`, MXN default. Don't hand-roll `Intl` calls.
 
-## Generated code — don't hand-edit
+## Estados de cuenta (statement-import)
 
-- `app/types/api.d.ts` is `openapi-typescript` output. Never edit; run `pnpm generate:types`.
-- Root `tsconfig.json` has `"files": []` by design; real configs live in `.nuxt/tsconfig.*` (from `postinstall: nuxt prepare`). If types break, run `nuxt prepare`, don't add paths to the root file.
-- `app.vue` is just `<UApp><NuxtLayout><NuxtPage/></NuxtLayout></UApp>` (at `app/app.vue`, not root). Fonts/theme: `nuxt.config app.head` (Inter + Plus Jakarta Sans, `lang: es`) + `app/assets/css/main.css` (`@theme` tokens).
+- Backend only exposes `POST /statement-imports/parse` (multipart `file` PDF) and `POST /statement-imports/:id/commit`. There is **no** list/detail/file endpoint, so `app/pages/estados-cuenta/historial.vue` is an explicit "no disponible" placeholder — don't invent services for it.
+- Swagger types `header`/`drafts`/`checks` as generic objects, so contracts live in `app/types/statement-import.ts` (mirror of `backend/src/modules/statement-import/dto/`). Keep them in sync by hand.
+- `commit` revalidates every draft and has **no `indices` field**: deselected rows are still created. The checkbox selection is only for bulk edits/counting; the UI says so.
+- Row validation: `app/schemas/estados-cuenta.schema.ts` (limits of `CreateTransactionDto`). Categories must be `kind === 'income'` for incomes and non-`income` for expenses.
+- Screens `/estados-cuenta` and `/estados-cuenta/historial` are seeded in `../backend/src/modules/seed/data/inicio.ts` (indices 19/20). Until the seed runs, `permisos.can()` hides them and the middleware 404s.
+
+## Generated / config — don't hand-edit
+
+- `app/types/api.d.ts` is `openapi-typescript` output (committed). Regenerate, never edit.
+- Root `tsconfig.json` is `"files": []` with project references into `.nuxt/tsconfig.*`. If types break, run `nuxt prepare`; don't add paths to the root file.
+- Entry is `app/app.vue` (`UApp` + `NuxtLayout`/`NuxtPage`), not root. UI theme colors in `app/app.config.ts`; `@theme` design tokens in `app/assets/css/main.css`. Layouts: `auth`, `default`, `login`.
+- Routes: `routeRules` redirects `/` → `/dashboard`; `colorMode.preference: 'dark'`.
 
 ## Nuxt docs
 
-- Nuxt MCP is configured in `opencode.json` (`https://nuxt.com/mcp`) — use its docs tools for Nuxt API questions.
+- Nuxt MCP is configured in `opencode.json` (`https://nuxt.com/mcp`) — use its docs tools for Nuxt/@nuxt/ui API questions instead of guessing.
