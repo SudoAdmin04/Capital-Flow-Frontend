@@ -21,8 +21,8 @@ const state = reactive({
 
 const logo = computed(() => {
   return colorMode.value === 'dark'
-    ? 'img/logo.png'
-    : 'img/logo.png'
+    ? 'img/Logo.png'
+    : 'img/Logo.png'
 })
 
 const loading = ref(false)
